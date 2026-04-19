@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YELLITAARE Thidé — Adhésion</title>
+  <style>
+    :root{
+      --vert:#1A5C2A; --vert2:#2E7D32; --or:#C9982A; --bg:#F7F8F7; --txt:#243127; --muted:#68746c;
+      --card:#ffffff; --err:#b42318; --ok:#027a48; --line:#dfe5e1;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Arial,sans-serif;background:var(--bg);color:var(--txt)}
+    .wrap{max-width:780px;margin:0 auto;padding:24px}
+    .hero{background:linear-gradient(135deg,var(--vert),var(--vert2));color:#fff;padding:28px;border-radius:18px;margin:18px 0 24px}
+    .hero h1{margin:0 0 8px;font-size:32px}
+    .hero p{margin:0;color:rgba(255,255,255,.85);line-height:1.5}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:0 8px 22px rgba(0,0,0,.04)}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+    .full{grid-column:1/-1}
+    label{display:block;font-size:12px;font-weight:700;letter-spacing:.3px;text-transform:uppercase;margin:0 0 6px}
+    input,select,textarea{width:100%;padding:12px 14px;border:1.5px solid var(--line);border-radius:12px;font-size:15px;background:#fff}
+    textarea{min-height:92px;resize:vertical}
+    input:focus,select:focus,textarea:focus{outline:none;border-color:var(--vert)}
+    .actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:18px}
+    button{border:none;border-radius:999px;padding:13px 22px;background:var(--vert);color:#fff;font-weight:700;cursor:pointer}
+    button:hover{background:var(--vert2)}
+    button.secondary{background:#eef4ef;color:var(--vert)}
+    .msg{display:none;border-radius:12px;padding:12px 14px;margin-top:16px;font-size:14px;line-height:1.5}
+    .msg.err{background:#fef3f2;color:var(--err);border:1px solid #fecdca}
+    .msg.ok{background:#ecfdf3;color:var(--ok);border:1px solid #abefc6}
+    .footer{font-size:12px;color:var(--muted);margin-top:18px}
+    @media (max-width:720px){.grid{grid-template-columns:1fr}.full{grid-column:auto}.hero h1{font-size:26px}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hero">
+      <h1>Formulaire d’adhésion</h1>
+      <p>Chaque soumission est envoyée directement vers Google Sheets via Apps Script. En cas d’échec réseau, une copie locale temporaire est conservée pour réessai.</p>
+    </div>
+
+    <div class="card">
+      <form id="adh-form">
+        <div class="grid">
+          <div>
+            <label for="nom">Nom</label>
+            <input id="nom" name="nom" required>
+          </div>
+          <div>
+            <label for="prenom">Prénom</label>
+            <input id="prenom" name="prenom" required>
+          </div>
+          <div>
+            <label for="telephone">Téléphone</label>
+            <input id="telephone" name="telephone" required>
+          </div>
+          <div>
+            <label for="email">Email</label>
+            <input id="email" name="email" type="email">
+          </div>
+          <div>
+            <label for="zone">Section / Zone</label>
+            <select id="zone" name="zone">
+              <option value="">Sélectionner</option>
+              <option>Village</option>
+              <option>Nouakchott</option>
+              <option>Nouadhibou</option>
+              <option>Diaspora</option>
+              <option>Autre</option>
+            </select>
+          </div>
+          <div>
+            <label for="categorie">Catégorie</label>
+            <select id="categorie" name="categorie">
+              <option value="">Sélectionner</option>
+              <option>Membre résident</option>
+              <option>Membre diaspora</option>
+              <option>Sympathisant</option>
+            </select>
+          </div>
+          <div>
+            <label for="paiement">Mode de paiement</label>
+            <select id="paiement" name="paiement">
+              <option value="">Sélectionner</option>
+              <option>Espèces</option>
+              <option>Bankily</option>
+              <option>Wave</option>
+              <option>Autre</option>
+            </select>
+          </div>
+          <div>
+            <label for="reftx">Référence transaction</label>
+            <input id="reftx" name="reftx">
+          </div>
+          <div class="full">
+            <label for="adresse">Adresse / Lieu de résidence</label>
+            <textarea id="adresse" name="adresse"></textarea>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button id="submit-btn" type="submit">Soumettre</button>
+          <button class="secondary" type="button" id="retry-btn" style="display:none;">Réessayer</button>
+        </div>
+
+        <div id="msg-ok" class="msg ok"></div>
+        <div id="msg-err" class="msg err"></div>
+
+        <div class="footer">
+          Remplacez dans le script l’URL <code>APPS_SCRIPT_URL</code> par votre lien <code>/exec</code>.
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const APPS_SCRIPT_URL = "COLLEZ_ICI_VOTRE_URL_APPS_SCRIPT_EXEC";
+
+    function buildPayload(){
+      const now = new Date();
+      const ref = "ADH-" + Date.now().toString(36).toUpperCase();
+      return {
+        reference: ref,
+        "Date soumission": now.toLocaleString("fr-FR"),
+        "Nom": document.getElementById("nom").value.trim(),
+        "Prénom": document.getElementById("prenom").value.trim(),
+        "Téléphone": document.getElementById("telephone").value.trim(),
+        "Email": document.getElementById("email").value.trim(),
+        "Section": document.getElementById("zone").value,
+        "Catégorie": document.getElementById("categorie").value,
+        "Mode de paiement": document.getElementById("paiement").value,
+        "Référence transaction": document.getElementById("reftx").value.trim(),
+        "Lieu de résidence (Adresse)": document.getElementById("adresse").value.trim(),
+        "statut_paiement": "attente"
+      };
+    }
+
+    function setMsg(type, html){
+      const ok = document.getElementById("msg-ok");
+      const err = document.getElementById("msg-err");
+      ok.style.display = "none";
+      err.style.display = "none";
+      if(type === "ok"){ ok.innerHTML = html; ok.style.display = "block"; }
+      if(type === "err"){ err.innerHTML = html; err.style.display = "block"; }
+    }
+
+    function saveBackup(payload, reason){
+      localStorage.setItem("yellitaare_last_failed_submission", JSON.stringify({
+        payload, reason, savedAt:new Date().toISOString()
+      }));
+      document.getElementById("retry-btn").style.display = "inline-block";
+    }
+
+    function clearBackup(){
+      localStorage.removeItem("yellitaare_last_failed_submission");
+      document.getElementById("retry-btn").style.display = "none";
+    }
+
+    async function sendPayload(payload){
+      if(!APPS_SCRIPT_URL || !APPS_SCRIPT_URL.includes("script.google.com")){
+        throw new Error("URL Apps Script non configurée.");
+      }
+
+      const res = await fetch(APPS_SCRIPT_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload)
+      });
+
+      let data = {};
+      try { data = await res.json(); }
+      catch(e) { throw new Error("Réponse Apps Script invalide."); }
+
+      if (!res.ok) throw new Error(data.message || ("Erreur HTTP " + res.status));
+      if (!(data.success === true || data.status === "ok")) {
+        throw new Error(data.message || "Apps Script a refusé la soumission.");
+      }
+      return data;
+    }
+
+    async function submitAdhForm(e){
+      e.preventDefault();
+      const btn = document.getElementById("submit-btn");
+      btn.disabled = true;
+      btn.textContent = "Envoi en cours...";
+      setMsg();
+
+      const payload = buildPayload();
+
+      try {
+        if(!payload["Nom"] || !payload["Prénom"] || !payload["Téléphone"]){
+          throw new Error("Veuillez remplir les champs obligatoires : nom, prénom, téléphone.");
+        }
+        await sendPayload(payload);
+        clearBackup();
+        setMsg("ok", "✅ Adhésion envoyée avec succès.<br>Référence : <strong>" + payload.reference + "</strong>");
+        document.getElementById("adh-form").reset();
+      } catch(err) {
+        saveBackup(payload, String(err));
+        setMsg("err",
+          "❌ Échec de l’envoi.<br><strong>Détail :</strong> " + String(err) +
+          "<br><br>Une copie locale a été enregistrée sur cet appareil. Vous pouvez réessayer."
+        );
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Soumettre";
+      }
+    }
+
+    async function retryLastSubmission(){
+      const raw = localStorage.getItem("yellitaare_last_failed_submission");
+      if(!raw){
+        setMsg("err", "Aucune soumission locale à réessayer.");
+        return;
+      }
+
+      const btn = document.getElementById("retry-btn");
+      btn.disabled = true;
+      btn.textContent = "Réessai...";
+      setMsg();
+
+      try {
+        const backup = JSON.parse(raw);
+        await sendPayload(backup.payload);
+        clearBackup();
+        setMsg("ok", "✅ Réessai réussi.<br>Référence : <strong>" + backup.payload.reference + "</strong>");
+      } catch(err) {
+        setMsg("err", "❌ Le réessai a encore échoué.<br><strong>Détail :</strong> " + String(err));
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Réessayer";
+      }
+    }
+
+    document.getElementById("adh-form").addEventListener("submit", submitAdhForm);
+    document.getElementById("retry-btn").addEventListener("click", retryLastSubmission);
+
+    if(localStorage.getItem("yellitaare_last_failed_submission")){
+      document.getElementById("retry-btn").style.display = "inline-block";
+    }
+  </script>
+</body>
+</html>
